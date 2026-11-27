@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { formatMoney, formatSignedMoney } from '../format.js';
@@ -17,6 +17,10 @@ export default function Dashboard() {
   const [expensesNoteInput, setExpensesNoteInput] = useState('');
   const [expensesDivisorInput, setExpensesDivisorInput] = useState('');
   const [savingExpenses, setSavingExpenses] = useState(false);
+
+  // Luna afisata acum - ca un raspuns intarziat pentru alta luna sa nu fie aplicat.
+  const periodRef = useRef({ year, month });
+  periodRef.current = { year, month };
 
   function loadSummary() {
     let cancelled = false;
@@ -56,11 +60,36 @@ export default function Dashboard() {
       .catch((err) => setError(err.message));
   }, []);
 
+  // Seteaza starea "incasat" a unei sume direct in datele afisate, fara sa
+  // atingem restul paginii (nu trecem prin "Se incarca...").
+  function setEntryPaidLocally(entryId, paid) {
+    setData((prev) =>
+      prev && {
+        ...prev,
+        rows: prev.rows.map((row) => ({
+          ...row,
+          entries: row.entries.map((e) => (e.id === entryId ? { ...e, paid } : e)),
+        })),
+      }
+    );
+  }
+
+  // Bifa se schimba imediat (optimist), apoi cererea merge in fundal si cifrele
+  // (incasat / profit realizat) se actualizeaza din raspunsul serverului, fara
+  // reincarcarea paginii. Daca cererea esueaza, bifa revine la starea anterioara.
   async function togglePaid(entry) {
+    const nextPaid = !entry.paid;
+    setEntryPaidLocally(entry.id, nextPaid);
     try {
-      await api.setRevenuePaid(entry.project_id, entry.id, !entry.paid);
-      loadSummary();
+      await api.setRevenuePaid(entry.project_id, entry.id, nextPaid);
+      const fresh = await api.getMonthlySummary(year, month);
+      // Ignoram raspunsul daca intre timp ai schimbat luna afisata.
+      if (periodRef.current.year === year && periodRef.current.month === month) {
+        setData(fresh);
+      }
+      setError('');
     } catch (err) {
+      setEntryPaidLocally(entry.id, entry.paid);
       setError(err.message);
     }
   }
