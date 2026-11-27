@@ -70,7 +70,30 @@ router.get('/', (req, res) => {
     projectsByDeveloper.get(row.developer_id).push({ id: row.project_id, name: row.project_name });
   }
 
+  // Sumele individuale (proiect x programator) din luna, cu starea "incasat".
+  const entriesByDeveloper = new Map();
+  const entryRows = db
+    .prepare(
+      `SELECT pdr.developer_id, pdr.project_id, p.name AS project_name, pdr.amount, pdr.paid
+       FROM project_developer_revenue pdr
+       JOIN projects p ON p.id = pdr.project_id
+       WHERE pdr.year = ? AND pdr.month = ?
+       ORDER BY p.name ASC`
+    )
+    .all(year, month);
+  for (const e of entryRows) {
+    if (!entriesByDeveloper.has(e.developer_id)) entriesByDeveloper.set(e.developer_id, []);
+    entriesByDeveloper.get(e.developer_id).push({
+      project_id: e.project_id,
+      project_name: e.project_name,
+      amount: e.amount,
+      paid: Boolean(e.paid),
+    });
+  }
+
   const rows = developers.map((dev) => {
+    const entries = entriesByDeveloper.get(dev.id) || [];
+    const collected = entries.filter((e) => e.paid).reduce((s, e) => s + e.amount, 0);
     const income = incomeByDev.get(dev.id) || 0;
     const salaryCost = dev.monthly_cost || 0;
     const overhead = dev.active ? overheadShare : 0;
@@ -84,6 +107,8 @@ router.get('/', (req, res) => {
       active: dev.active,
       projects: projectsByDeveloper.get(dev.id) || [],
       income,
+      entries,
+      collected,
       income_target: incomeTarget,
       income_vs_target: diff,
       // Plus si minus separate: surplus e mereu >= 0, deficit e mereu <= 0.
@@ -102,6 +127,7 @@ router.get('/', (req, res) => {
   const totals = rows.reduce(
     (acc, row) => ({
       income: acc.income + row.income,
+      collected: acc.collected + row.collected,
       income_target: acc.income_target + row.income_target,
       income_vs_target: acc.income_vs_target + row.income_vs_target,
       income_surplus: acc.income_surplus + row.income_surplus,
@@ -114,6 +140,7 @@ router.get('/', (req, res) => {
     }),
     {
       income: 0,
+      collected: 0,
       income_target: 0,
       income_vs_target: 0,
       income_surplus: 0,
@@ -129,6 +156,8 @@ router.get('/', (req, res) => {
   // coloana "Cheltuieli fixe" din tabel si nota de mai sus).
   totals.cost = fixedExpenses + totals.salary_cost;
   totals.profit = totals.income - totals.cost;
+  // Profit realizat: doar sumele bifate ca incasate, minus acelasi cost total.
+  totals.realized_profit = totals.collected - totals.cost;
 
   res.json({
     year,

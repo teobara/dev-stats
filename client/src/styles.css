@@ -250,6 +250,19 @@ tr:last-child td {
   white-space: normal;
 }
 
+.paid-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.paid-entry input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+}
+
 .project-total {
   font-size: 10px;
   color: var(--muted);

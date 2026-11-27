@@ -257,4 +257,13 @@ if (!hasIsRecurring) {
   console.log('Migrare: adaugata coloana projects.is_recurring.');
 }
 
+// Migrare unica: marcaj "incasat" pe fiecare suma lunara per programator/proiect.
+// Implicit 0 (neincasat) - datele existente nu se schimba. Upsert-ul din
+// routes/projects.js nu atinge aceasta coloana, deci editarea sumei nu reseteaza bifa.
+const pdrColumns = db.prepare('PRAGMA table_info(project_developer_revenue)').all();
+if (!pdrColumns.some((c) => c.name === 'paid')) {
+  db.exec('ALTER TABLE project_developer_revenue ADD COLUMN paid INTEGER NOT NULL DEFAULT 0');
+  console.log('Migrare: adaugata coloana project_developer_revenue.paid.');
+}
+
 module.exports = db;

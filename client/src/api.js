@@ -54,6 +54,12 @@ export const api = {
       method: 'DELETE',
     }),
 
+  setRevenuePaid: (projectId, developerId, year, month, paid) =>
+    request(`/projects/${projectId}/revenue/${developerId}/${year}/${month}/paid`, {
+      method: 'PATCH',
+      body: JSON.stringify({ paid }),
+    }),
+
   getMonthlySummary: (year, month) => request(`/summary?year=${year}&month=${month}`),
   getDeveloperTrend: (id, months = 12) => request(`/summary/developer/${id}?months=${months}`),
 

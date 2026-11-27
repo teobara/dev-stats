@@ -218,6 +218,28 @@ router.put('/:id/revenue', (req, res) => {
   res.json(row);
 });
 
+// PATCH /:id/revenue/:developerId/:year/:month/paid - bifeaza/debifeaza incasarea
+router.patch('/:id/revenue/:developerId/:year/:month/paid', (req, res) => {
+  const project = getProjectOr404(req, res);
+  if (!project) return;
+
+  const info = db
+    .prepare(
+      'UPDATE project_developer_revenue SET paid = ? WHERE project_id = ? AND developer_id = ? AND year = ? AND month = ?'
+    )
+    .run(
+      req.body.paid ? 1 : 0,
+      project.id,
+      Number(req.params.developerId),
+      Number(req.params.year),
+      Number(req.params.month)
+    );
+  if (info.changes === 0) {
+    return res.status(404).json({ error: 'Incasarea nu a fost gasita.' });
+  }
+  res.json({ paid: req.body.paid ? 1 : 0 });
+});
+
 // DELETE /:id/revenue/:developerId/:year/:month
 router.delete('/:id/revenue/:developerId/:year/:month', (req, res) => {
   const project = getProjectOr404(req, res);

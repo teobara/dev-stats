@@ -56,6 +56,15 @@ export default function Dashboard() {
       .catch((err) => setError(err.message));
   }, []);
 
+  async function togglePaid(developerId, entry) {
+    try {
+      await api.setRevenuePaid(entry.project_id, developerId, year, month, !entry.paid);
+      loadSummary();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   async function handleExpensesSubmit(e) {
     e.preventDefault();
     setSavingExpenses(true);
@@ -150,9 +159,15 @@ export default function Dashboard() {
               note={`${formatMoney(data.totals.salary_cost)} salarii + ${formatMoney(data.fixed_monthly_expenses)} cheltuieli fixe (o singura data, nu per programator).`}
             />
             <StatCard
-              label="Profit total"
+              label="Profit total proiectat"
               value={formatMoney(data.totals.profit)}
               tone={data.totals.profit >= 0 ? 'positive' : 'negative'}
+            />
+            <StatCard
+              label="Profit total realizat"
+              value={formatMoney(data.totals.realized_profit)}
+              tone={data.totals.realized_profit >= 0 ? 'positive' : 'negative'}
+              note={`${formatMoney(data.totals.collected)} incasat din ${formatMoney(data.totals.income)}, minus costul total.`}
             />
           </div>
 
@@ -179,12 +194,20 @@ export default function Dashboard() {
                       <tr key={row.developer_id}>
                         <td>
                           <Link to={`/developers/${row.developer_id}`}>{row.name}</Link>
-                          {row.projects.length > 0 && (
+                          {row.entries.length > 0 && (
                             <div className="dev-project-list">
-                              {row.projects.map((p) => (
-                                <Link key={p.id} to={`/projects/${p.id}`}>
-                                  {p.name}
-                                </Link>
+                              {row.entries.map((e) => (
+                                <label key={e.project_id} className="paid-entry">
+                                  <input
+                                    type="checkbox"
+                                    checked={e.paid}
+                                    onChange={() => togglePaid(row.developer_id, e)}
+                                    title={e.paid ? 'Incasat - click pentru a debifa' : 'Bifeaza cand e incasat'}
+                                  />
+                                  <Link to={`/projects/${e.project_id}`}>{e.project_name}</Link>
+                                  <span className="muted">{formatMoney(e.amount)}</span>
+                                  {e.paid && <span className="text-positive">✓</span>}
+                                </label>
                               ))}
                             </div>
                           )}
