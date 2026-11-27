@@ -56,9 +56,9 @@ export default function Dashboard() {
       .catch((err) => setError(err.message));
   }, []);
 
-  async function togglePaid(developerId, entry) {
+  async function togglePaid(entry) {
     try {
-      await api.setRevenuePaid(entry.project_id, developerId, year, month, !entry.paid);
+      await api.setRevenuePaid(entry.project_id, entry.id, !entry.paid);
       loadSummary();
     } catch (err) {
       setError(err.message);
@@ -197,11 +197,11 @@ export default function Dashboard() {
                           {row.entries.length > 0 && (
                             <div className="dev-project-list">
                               {row.entries.map((e) => (
-                                <label key={e.project_id} className="paid-entry">
+                                <label key={e.id} className="paid-entry">
                                   <input
                                     type="checkbox"
                                     checked={e.paid}
-                                    onChange={() => togglePaid(row.developer_id, e)}
+                                    onChange={() => togglePaid(e)}
                                     title={e.paid ? 'Incasat - click pentru a debifa' : 'Bifeaza cand e incasat'}
                                   />
                                   <Link to={`/projects/${e.project_id}`}>{e.project_name}</Link>

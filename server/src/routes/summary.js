@@ -74,16 +74,17 @@ router.get('/', (req, res) => {
   const entriesByDeveloper = new Map();
   const entryRows = db
     .prepare(
-      `SELECT pdr.developer_id, pdr.project_id, p.name AS project_name, pdr.amount, pdr.paid
+      `SELECT pdr.id, pdr.developer_id, pdr.project_id, p.name AS project_name, pdr.amount, pdr.paid
        FROM project_developer_revenue pdr
        JOIN projects p ON p.id = pdr.project_id
        WHERE pdr.year = ? AND pdr.month = ?
-       ORDER BY p.name ASC`
+       ORDER BY p.name ASC, pdr.id ASC`
     )
     .all(year, month);
   for (const e of entryRows) {
     if (!entriesByDeveloper.has(e.developer_id)) entriesByDeveloper.set(e.developer_id, []);
     entriesByDeveloper.get(e.developer_id).push({
+      id: e.id,
       project_id: e.project_id,
       project_name: e.project_name,
       amount: e.amount,

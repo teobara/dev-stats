@@ -89,7 +89,7 @@ db.exec(`
     month INTEGER NOT NULL,
     amount REAL NOT NULL DEFAULT 0,
     note TEXT,
-    UNIQUE(project_id, developer_id, year, month)
+    paid INTEGER NOT NULL DEFAULT 0
   );
 
   -- Vechi (nu se mai scrie): cost diferit per luna. Inlocuit cu developers.monthly_cost,
@@ -142,9 +142,16 @@ db.exec(`
 // inregistrare deja migrata (sau introdusa manual) sa nu fie niciodata suprascrisa.
 const oldRevenueRows = db.prepare('SELECT * FROM project_revenue').all();
 if (oldRevenueRows.length > 0) {
+  // Un programator poate avea mai multe sume in aceeasi luna (fara cheie unica),
+  // deci idempotenta o asiguram explicit: nu inseram daca exista deja ceva pentru
+  // aceeasi (proiect, programator, an, luna).
   const insertMigrated = db.prepare(
-    `INSERT OR IGNORE INTO project_developer_revenue (project_id, developer_id, year, month, amount, note)
-     VALUES (?, ?, ?, ?, ?, ?)`
+    `INSERT INTO project_developer_revenue (project_id, developer_id, year, month, amount, note)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6
+     WHERE NOT EXISTS (
+       SELECT 1 FROM project_developer_revenue
+       WHERE project_id = ?1 AND developer_id = ?2 AND year = ?3 AND month = ?4
+     )`
   );
   const getAssignments = db.prepare(
     'SELECT developer_id, share_percent FROM project_developers WHERE project_id = ?'
@@ -258,12 +265,48 @@ if (!hasIsRecurring) {
 }
 
 // Migrare unica: marcaj "incasat" pe fiecare suma lunara per programator/proiect.
-// Implicit 0 (neincasat) - datele existente nu se schimba. Upsert-ul din
-// routes/projects.js nu atinge aceasta coloana, deci editarea sumei nu reseteaza bifa.
-const pdrColumns = db.prepare('PRAGMA table_info(project_developer_revenue)').all();
+// Implicit 0 (neincasat) - datele existente nu se schimba. Editarea sumei nu reseteaza bifa.
+let pdrColumns = db.prepare('PRAGMA table_info(project_developer_revenue)').all();
 if (!pdrColumns.some((c) => c.name === 'paid')) {
   db.exec('ALTER TABLE project_developer_revenue ADD COLUMN paid INTEGER NOT NULL DEFAULT 0');
   console.log('Migrare: adaugata coloana project_developer_revenue.paid.');
+}
+
+// Migrare unica: un programator poate avea MAI MULTE sume pe acelasi proiect in
+// aceeasi luna. Vechea constrangere UNIQUE(project_id, developer_id, year, month)
+// nu poate fi scoasa cu ALTER TABLE in SQLite, deci reconstruim tabela (aceleasi
+// randuri, aceleasi id-uri, fara cheia unica). Ruleaza o singura data - doar daca
+// tabela mai are constrangerea; totul intr-o tranzactie, deci e totul-sau-nimic.
+const pdrDef = db
+  .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'project_developer_revenue'")
+  .get();
+if (pdrDef && /UNIQUE\s*\(/i.test(pdrDef.sql)) {
+  db.exec('BEGIN');
+  try {
+    db.exec(`
+      CREATE TABLE project_developer_revenue_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        developer_id INTEGER NOT NULL REFERENCES developers(id) ON DELETE CASCADE,
+        year INTEGER NOT NULL,
+        month INTEGER NOT NULL,
+        amount REAL NOT NULL DEFAULT 0,
+        note TEXT,
+        paid INTEGER NOT NULL DEFAULT 0
+      );
+      INSERT INTO project_developer_revenue_new (id, project_id, developer_id, year, month, amount, note, paid)
+        SELECT id, project_id, developer_id, year, month, amount, note, paid FROM project_developer_revenue;
+      DROP TABLE project_developer_revenue;
+      ALTER TABLE project_developer_revenue_new RENAME TO project_developer_revenue;
+      CREATE INDEX IF NOT EXISTS idx_pdr_project_period ON project_developer_revenue(project_id, year, month);
+      CREATE INDEX IF NOT EXISTS idx_pdr_developer_period ON project_developer_revenue(developer_id, year, month);
+    `);
+    db.exec('COMMIT');
+    console.log('Migrare: project_developer_revenue permite acum mai multe sume pe aceeasi luna.');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
 }
 
 module.exports = db;

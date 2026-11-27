@@ -47,15 +47,18 @@ export const api = {
     }),
   removeAssignment: (projectId, developerId) =>
     request(`/projects/${projectId}/developers/${developerId}`, { method: 'DELETE' }),
-  setProjectRevenue: (projectId, data) =>
-    request(`/projects/${projectId}/revenue`, { method: 'PUT', body: JSON.stringify(data) }),
-  deleteProjectRevenue: (projectId, developerId, year, month) =>
-    request(`/projects/${projectId}/revenue/${developerId}/${year}/${month}`, {
-      method: 'DELETE',
+  addProjectRevenue: (projectId, data) =>
+    request(`/projects/${projectId}/revenue`, { method: 'POST', body: JSON.stringify(data) }),
+  updateProjectRevenue: (projectId, entryId, data) =>
+    request(`/projects/${projectId}/revenue/${entryId}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
     }),
+  deleteProjectRevenue: (projectId, entryId) =>
+    request(`/projects/${projectId}/revenue/${entryId}`, { method: 'DELETE' }),
 
-  setRevenuePaid: (projectId, developerId, year, month, paid) =>
-    request(`/projects/${projectId}/revenue/${developerId}/${year}/${month}/paid`, {
+  setRevenuePaid: (projectId, entryId, paid) =>
+    request(`/projects/${projectId}/revenue/${entryId}/paid`, {
       method: 'PATCH',
       body: JSON.stringify({ paid }),
     }),

@@ -94,7 +94,7 @@ router.get('/:id', (req, res) => {
        FROM project_developer_revenue pdr
        JOIN developers d ON d.id = pdr.developer_id
        WHERE pdr.project_id = ?
-       ORDER BY pdr.year DESC, pdr.month DESC, d.name ASC`
+       ORDER BY pdr.year DESC, pdr.month DESC, d.name ASC, pdr.id ASC`
     )
     .all(project.id);
 
@@ -173,80 +173,103 @@ router.get('/:id/revenue', (req, res) => {
        FROM project_developer_revenue pdr
        JOIN developers d ON d.id = pdr.developer_id
        WHERE pdr.project_id = ?
-       ORDER BY pdr.year DESC, pdr.month DESC, d.name ASC`
+       ORDER BY pdr.year DESC, pdr.month DESC, d.name ASC, pdr.id ASC`
     )
     .all(project.id);
   res.json(rows);
 });
 
-// PUT /:id/revenue - adauga/actualizeaza suma pentru un programator, intr-o luna (upsert)
-router.put('/:id/revenue', (req, res) => {
-  const project = getProjectOr404(req, res);
-  if (!project) return;
+const revenueRowSql = `SELECT pdr.*, d.name AS developer_name
+   FROM project_developer_revenue pdr
+   JOIN developers d ON d.id = pdr.developer_id
+   WHERE pdr.id = ?`;
 
-  const { developer_id, year, month, amount, note } = req.body;
-  const devId = Number(developer_id);
-  const y = Number(year);
-  const m = Number(month);
-  const a = Number(amount);
+// Valideaza corpul (programator/an/luna/suma); intoarce { error } sau valorile curate.
+function parseRevenueBody(project, body) {
+  const devId = Number(body.developer_id);
+  const y = Number(body.year);
+  const m = Number(body.month);
+  const a = Number(body.amount);
 
-  if (!Number.isInteger(devId)) {
-    return res.status(400).json({ error: 'Alege un programator.' });
-  }
+  if (!Number.isInteger(devId)) return { error: 'Alege un programator.' };
   if (!Number.isInteger(y) || !Number.isInteger(m) || m < 1 || m > 12 || Number.isNaN(a)) {
-    return res.status(400).json({ error: 'An/luna/suma invalide.' });
+    return { error: 'An/luna/suma invalide.' };
   }
   if (!isDeveloperAssigned(project.id, devId)) {
-    return res.status(400).json({ error: 'Programatorul nu este alocat pe acest proiect.' });
+    return { error: 'Programatorul nu este alocat pe acest proiect.' };
   }
+  return { devId, y, m, a, note: body.note || null };
+}
 
-  db.prepare(
-    `INSERT INTO project_developer_revenue (project_id, developer_id, year, month, amount, note)
-     VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(project_id, developer_id, year, month)
-     DO UPDATE SET amount = excluded.amount, note = excluded.note`
-  ).run(project.id, devId, y, m, a, note || null);
+function getRevenueEntryOr404(project, req, res) {
+  const entry = db
+    .prepare('SELECT * FROM project_developer_revenue WHERE id = ? AND project_id = ?')
+    .get(Number(req.params.entryId), project.id);
+  if (!entry) {
+    res.status(404).json({ error: 'Suma nu a fost gasita.' });
+    return null;
+  }
+  return entry;
+}
 
-  const row = db
-    .prepare(
-      `SELECT pdr.*, d.name AS developer_name
-       FROM project_developer_revenue pdr
-       JOIN developers d ON d.id = pdr.developer_id
-       WHERE pdr.project_id = ? AND pdr.developer_id = ? AND pdr.year = ? AND pdr.month = ?`
-    )
-    .get(project.id, devId, y, m);
-  res.json(row);
-});
-
-// PATCH /:id/revenue/:developerId/:year/:month/paid - bifeaza/debifeaza incasarea
-router.patch('/:id/revenue/:developerId/:year/:month/paid', (req, res) => {
+// POST /:id/revenue - adauga o suma noua pentru un programator, intr-o luna. Un
+// programator poate avea mai multe sume pe acelasi proiect in aceeasi luna: nu
+// se inlocuieste nimic, se adauga un rand nou.
+router.post('/:id/revenue', (req, res) => {
   const project = getProjectOr404(req, res);
   if (!project) return;
+
+  const v = parseRevenueBody(project, req.body);
+  if (v.error) return res.status(400).json({ error: v.error });
 
   const info = db
     .prepare(
-      'UPDATE project_developer_revenue SET paid = ? WHERE project_id = ? AND developer_id = ? AND year = ? AND month = ?'
+      `INSERT INTO project_developer_revenue (project_id, developer_id, year, month, amount, note)
+       VALUES (?, ?, ?, ?, ?, ?)`
     )
-    .run(
-      req.body.paid ? 1 : 0,
-      project.id,
-      Number(req.params.developerId),
-      Number(req.params.year),
-      Number(req.params.month)
-    );
-  if (info.changes === 0) {
-    return res.status(404).json({ error: 'Incasarea nu a fost gasita.' });
-  }
-  res.json({ paid: req.body.paid ? 1 : 0 });
+    .run(project.id, v.devId, v.y, v.m, v.a, v.note);
+
+  res.status(201).json(db.prepare(revenueRowSql).get(info.lastInsertRowid));
 });
 
-// DELETE /:id/revenue/:developerId/:year/:month
-router.delete('/:id/revenue/:developerId/:year/:month', (req, res) => {
+// PUT /:id/revenue/:entryId - modifica o suma existenta (bifa "incasat" ramane)
+router.put('/:id/revenue/:entryId', (req, res) => {
   const project = getProjectOr404(req, res);
   if (!project) return;
+  const entry = getRevenueEntryOr404(project, req, res);
+  if (!entry) return;
+
+  const v = parseRevenueBody(project, req.body);
+  if (v.error) return res.status(400).json({ error: v.error });
+
   db.prepare(
-    'DELETE FROM project_developer_revenue WHERE project_id = ? AND developer_id = ? AND year = ? AND month = ?'
-  ).run(project.id, Number(req.params.developerId), Number(req.params.year), Number(req.params.month));
+    `UPDATE project_developer_revenue
+     SET developer_id = ?, year = ?, month = ?, amount = ?, note = ?
+     WHERE id = ?`
+  ).run(v.devId, v.y, v.m, v.a, v.note, entry.id);
+
+  res.json(db.prepare(revenueRowSql).get(entry.id));
+});
+
+// PATCH /:id/revenue/:entryId/paid - bifeaza/debifeaza incasarea
+router.patch('/:id/revenue/:entryId/paid', (req, res) => {
+  const project = getProjectOr404(req, res);
+  if (!project) return;
+  const entry = getRevenueEntryOr404(project, req, res);
+  if (!entry) return;
+
+  const paid = req.body.paid ? 1 : 0;
+  db.prepare('UPDATE project_developer_revenue SET paid = ? WHERE id = ?').run(paid, entry.id);
+  res.json({ paid });
+});
+
+// DELETE /:id/revenue/:entryId
+router.delete('/:id/revenue/:entryId', (req, res) => {
+  const project = getProjectOr404(req, res);
+  if (!project) return;
+  const entry = getRevenueEntryOr404(project, req, res);
+  if (!entry) return;
+  db.prepare('DELETE FROM project_developer_revenue WHERE id = ?').run(entry.id);
   res.status(204).end();
 });
 

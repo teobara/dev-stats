@@ -109,15 +109,23 @@ export default function ProjectDetail() {
     const amount = Number(revenueForm.amount) || 0;
 
     try {
-      // Aceeasi suma, pentru fiecare luna din interval, una cate una.
-      for (const { year, month } of months) {
-        await api.setProjectRevenue(id, {
+      // Aceeasi suma, pentru fiecare luna din interval, una cate una. Fiecare e o
+      // inregistrare NOUA - o suma existenta in aceeasi luna ramane neschimbata.
+      // La editare, prima luna actualizeaza suma editata (nu se dubleaza); lunile
+      // in plus din interval se adauga ca sume noi.
+      for (const [i, { year, month }] of months.entries()) {
+        const payload = {
           developer_id: developerId,
           year,
           month,
           amount,
           note: revenueForm.note,
-        });
+        };
+        if (editingEntry && i === 0) {
+          await api.updateProjectRevenue(id, editingEntry.id, payload);
+        } else {
+          await api.addProjectRevenue(id, payload);
+        }
       }
       // Pastram acelasi interval selectat - util cand mai adaugi un programator
       // pentru aceleasi luni (doar schimbi programatorul si suma).
@@ -152,10 +160,11 @@ export default function ProjectDetail() {
     setEditingEntry(null);
   }
 
-  async function removeRevenue(developerId, year, month) {
+  async function removeRevenue(entryId) {
     if (!window.confirm('Stergi aceasta suma?')) return;
     try {
-      await api.deleteProjectRevenue(id, developerId, year, month);
+      await api.deleteProjectRevenue(id, entryId);
+      if (editingEntry && editingEntry.id === entryId) cancelEdit();
       load();
     } catch (err) {
       setError(err.message);
@@ -257,7 +266,9 @@ export default function ProjectDetail() {
             <>
               Suma incasata datorita acestui programator, pe acest proiect. Poti alege un interval
               de mai multe luni (de la / pana la) daca proiectul are aceeasi suma in fiecare luna
-              din interval - se adauga cate o inregistrare pentru fiecare luna.
+              din interval - se adauga cate o inregistrare pentru fiecare luna. Poti adauga mai
+              multe sume pentru acelasi programator in aceeasi luna: o suma noua nu o inlocuieste
+              pe cea existenta (ca s-o schimbi, foloseste "Editeaza" din istoric).
             </>
           )}
         </p>
@@ -366,7 +377,7 @@ export default function ProjectDetail() {
                           <button
                             type="button"
                             className="btn-danger-ghost"
-                            onClick={() => removeRevenue(r.developer_id, r.year, r.month)}
+                            onClick={() => removeRevenue(r.id)}
                           >
                             Sterge
                           </button>

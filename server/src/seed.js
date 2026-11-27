@@ -30,10 +30,14 @@ function assign(projectId, developerId) {
 }
 
 function setRevenue(projectId, developerId, year, month, amount) {
+  // Seed-ul trebuie sa fie repetabil: inlocuim suma existenta pentru aceeasi cheie
+  // (tabela permite mai multe sume pe luna, deci nu mai exista ON CONFLICT).
+  db.prepare(
+    'DELETE FROM project_developer_revenue WHERE project_id = ? AND developer_id = ? AND year = ? AND month = ?'
+  ).run(projectId, developerId, year, month);
   db.prepare(
     `INSERT INTO project_developer_revenue (project_id, developer_id, year, month, amount)
-     VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(project_id, developer_id, year, month) DO UPDATE SET amount = excluded.amount`
+     VALUES (?, ?, ?, ?, ?)`
   ).run(projectId, developerId, year, month, amount);
 }
 
