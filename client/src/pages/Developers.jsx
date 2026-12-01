@@ -22,6 +22,10 @@ export default function Developers() {
 
   useEffect(load, []);
 
+  // Suma costurilor lunare ale tuturor programatorilor din lista (aceeasi suma
+  // ca "Salarii" din Dashboard; fara cheltuielile fixe).
+  const totalMonthlyCost = developers.reduce((sum, d) => sum + (Number(d.monthly_cost) || 0), 0);
+
   async function handleSubmit(e) {
     e.preventDefault();
     if (!form.name.trim()) return;
@@ -116,6 +120,11 @@ export default function Developers() {
                     </td>
                   </tr>
                 ))}
+                <tr className="total-row">
+                  <td>Total cost lunar</td>
+                  <td>{formatMoney(totalMonthlyCost)}</td>
+                  <td></td>
+                </tr>
               </tbody>
             </table>
           </div>
