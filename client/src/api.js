@@ -64,6 +64,7 @@ export const api = {
     }),
 
   getMonthlySummary: (year, month) => request(`/summary?year=${year}&month=${month}`),
+  getYearSummary: (year) => request(`/summary/year?year=${year}`),
   getDeveloperTrend: (id, months = 12) => request(`/summary/developer/${id}?months=${months}`),
 
   getSettings: () => request('/settings'),

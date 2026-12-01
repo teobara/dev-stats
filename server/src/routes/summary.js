@@ -174,6 +174,46 @@ router.get('/', (req, res) => {
   });
 });
 
+// GET /year?year=YYYY - profit proiectat si realizat, adunate pe toate lunile din an
+// care au cel putin o suma introdusa. Aceeasi formula ca pe luna (venit - cost total,
+// cost = cheltuieli fixe o data + toate salariile), aplicata fiecarei luni cu date;
+// lunile fara date nu intra (nici costul lor). Nu modifica formulele lunare.
+router.get('/year', (req, res) => {
+  const year = Number(req.query.year) || new Date().getFullYear();
+
+  const settings = db.prepare('SELECT * FROM settings WHERE id = 1').get();
+  const salaries = db.prepare('SELECT COALESCE(SUM(monthly_cost), 0) AS total FROM developers').get().total;
+  const monthlyCost = (settings.fixed_monthly_expenses || 0) + salaries;
+
+  const months = db
+    .prepare(
+      `SELECT month,
+              COALESCE(SUM(amount), 0) AS income,
+              COALESCE(SUM(CASE WHEN paid = 1 THEN amount ELSE 0 END), 0) AS collected
+       FROM project_developer_revenue
+       WHERE year = ?
+       GROUP BY month
+       ORDER BY month ASC`
+    )
+    .all(year)
+    .map((r) => ({
+      month: r.month,
+      income: r.income,
+      collected: r.collected,
+      cost: monthlyCost,
+      profit: r.income - monthlyCost,
+      realized_profit: r.collected - monthlyCost,
+    }));
+
+  res.json({
+    year,
+    months,
+    months_count: months.length,
+    profit: months.reduce((s, m) => s + m.profit, 0),
+    realized_profit: months.reduce((s, m) => s + m.realized_profit, 0),
+  });
+});
+
 router.get('/developer/:id', (req, res) => {
   const developer = db.prepare('SELECT * FROM developers WHERE id = ?').get(req.params.id);
   if (!developer) {

@@ -18,6 +18,17 @@ export default function Dashboard() {
   const [expensesDivisorInput, setExpensesDivisorInput] = useState('');
   const [savingExpenses, setSavingExpenses] = useState(false);
 
+  // Totaluri pe anul curent (toate lunile cu date) - independent de luna aleasa mai jos.
+  const [yearData, setYearData] = useState(null);
+  const currentYear = now.getFullYear();
+
+  function loadYearSummary() {
+    api
+      .getYearSummary(currentYear)
+      .then(setYearData)
+      .catch((err) => setError(err.message));
+  }
+
   // Luna afisata acum - ca un raspuns intarziat pentru alta luna sa nu fie aplicat.
   const periodRef = useRef({ year, month });
   periodRef.current = { year, month };
@@ -45,6 +56,8 @@ export default function Dashboard() {
   }
 
   useEffect(loadSummary, [year, month]);
+  // Reincarcam si totalul anual cand se schimba luna (ex: ai adaugat date intre timp).
+  useEffect(loadYearSummary, [year, month]);
 
   // Cheltuielile fixe (suma/nota/impartitorul) nu tin de luna selectata pe
   // Dashboard - le incarcam o singura data, separat, ca sa nu se resetaze la
@@ -82,11 +95,15 @@ export default function Dashboard() {
     setEntryPaidLocally(entry.id, nextPaid);
     try {
       await api.setRevenuePaid(entry.project_id, entry.id, nextPaid);
-      const fresh = await api.getMonthlySummary(year, month);
+      const [fresh, freshYear] = await Promise.all([
+        api.getMonthlySummary(year, month),
+        api.getYearSummary(currentYear),
+      ]);
       // Ignoram raspunsul daca intre timp ai schimbat luna afisata.
       if (periodRef.current.year === year && periodRef.current.month === month) {
         setData(fresh);
       }
+      setYearData(freshYear);
       setError('');
     } catch (err) {
       setEntryPaidLocally(entry.id, entry.paid);
@@ -107,6 +124,7 @@ export default function Dashboard() {
       setExpensesNoteInput(settings.fixed_expenses_note ?? '');
       setExpensesDivisorInput(String(settings.fixed_expenses_divisor ?? 1));
       loadSummary();
+      loadYearSummary();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -169,6 +187,29 @@ export default function Dashboard() {
               </div>
             </form>
           </div>
+
+          {yearData && (
+            <div className="card year-card">
+              <h2>
+                Total {yearData.year}{' '}
+                <span className="muted year-card-sub">
+                  ({yearData.months_count} {yearData.months_count === 1 ? 'luna' : 'luni'} cu date)
+                </span>
+              </h2>
+              <div className="year-card-values">
+                <StatCard
+                  label="Profit total proiectat"
+                  value={formatMoney(yearData.profit)}
+                  tone={yearData.profit >= 0 ? 'positive' : 'negative'}
+                />
+                <StatCard
+                  label="Profit total realizat"
+                  value={formatMoney(yearData.realized_profit)}
+                  tone={yearData.realized_profit >= 0 ? 'positive' : 'negative'}
+                />
+              </div>
+            </div>
+          )}
 
           <div className="stat-row">
             <StatCard
