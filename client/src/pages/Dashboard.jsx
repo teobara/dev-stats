@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
-import { formatMoney, formatSignedMoney } from '../format.js';
+import { formatMoney, formatSignedMoney, monthLabel } from '../format.js';
 import MonthPicker from '../components/MonthPicker.jsx';
 import StatCard from '../components/StatCard.jsx';
 
@@ -193,7 +193,11 @@ export default function Dashboard() {
               <h2>
                 Total {yearData.year}{' '}
                 <span className="muted year-card-sub">
-                  ({yearData.months_count} {yearData.months_count === 1 ? 'luna' : 'luni'} cu date)
+                  (
+                  {yearData.through_month >= 1
+                    ? `pana la ${monthLabel(yearData.through_month)}, ${yearData.months_count} ${yearData.months_count === 1 ? 'luna' : 'luni'} cu date`
+                    : 'nicio luna incheiata inca'}
+                  )
                 </span>
               </h2>
               <div className="year-card-values">

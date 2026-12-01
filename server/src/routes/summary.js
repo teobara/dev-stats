@@ -174,12 +174,17 @@ router.get('/', (req, res) => {
   });
 });
 
-// GET /year?year=YYYY - profit proiectat si realizat, adunate pe toate lunile din an
-// care au cel putin o suma introdusa. Aceeasi formula ca pe luna (venit - cost total,
+// GET /year?year=YYYY - profit proiectat si realizat, adunate pe lunile INCHEISE din an
+// (pana la luna precedenta) care au cel putin o suma introdusa. Aceeasi formula ca pe luna (venit - cost total,
 // cost = cheltuieli fixe o data + toate salariile), aplicata fiecarei luni cu date;
 // lunile fara date nu intra (nici costul lor). Nu modifica formulele lunare.
 router.get('/year', (req, res) => {
-  const year = Number(req.query.year) || new Date().getFullYear();
+  const today = new Date();
+  const year = Number(req.query.year) || today.getFullYear();
+  // Doar lunile incheiate: in anul curent, pana la luna precedenta inclusiv
+  // (decembrie -> pana la noiembrie; ianuarie -> nicio luna). Pentru ani trecuti,
+  // intra toate lunile.
+  const throughMonth = year === today.getFullYear() ? today.getMonth() : 12;
 
   const settings = db.prepare('SELECT * FROM settings WHERE id = 1').get();
   const salaries = db.prepare('SELECT COALESCE(SUM(monthly_cost), 0) AS total FROM developers').get().total;
@@ -191,11 +196,11 @@ router.get('/year', (req, res) => {
               COALESCE(SUM(amount), 0) AS income,
               COALESCE(SUM(CASE WHEN paid = 1 THEN amount ELSE 0 END), 0) AS collected
        FROM project_developer_revenue
-       WHERE year = ?
+       WHERE year = ? AND month <= ?
        GROUP BY month
        ORDER BY month ASC`
     )
-    .all(year)
+    .all(year, throughMonth)
     .map((r) => ({
       month: r.month,
       income: r.income,
@@ -207,6 +212,7 @@ router.get('/year', (req, res) => {
 
   res.json({
     year,
+    through_month: throughMonth,
     months,
     months_count: months.length,
     profit: months.reduce((s, m) => s + m.profit, 0),
