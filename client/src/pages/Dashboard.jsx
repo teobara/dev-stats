@@ -13,10 +13,6 @@ export default function Dashboard() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [expensesInput, setExpensesInput] = useState('');
-  const [expensesNoteInput, setExpensesNoteInput] = useState('');
-  const [expensesDivisorInput, setExpensesDivisorInput] = useState('');
-  const [savingExpenses, setSavingExpenses] = useState(false);
 
   // Totaluri pe anul curent (toate lunile cu date) - independent de luna aleasa mai jos.
   const [yearData, setYearData] = useState(null);
@@ -59,20 +55,6 @@ export default function Dashboard() {
   // Reincarcam si totalul anual cand se schimba luna (ex: ai adaugat date intre timp).
   useEffect(loadYearSummary, [year, month]);
 
-  // Cheltuielile fixe (suma/nota/impartitorul) nu tin de luna selectata pe
-  // Dashboard - le incarcam o singura data, separat, ca sa nu se resetaze la
-  // navigarea intre luni ce ai scris dar n-ai apucat inca sa salvezi.
-  useEffect(() => {
-    api
-      .getSettings()
-      .then((res) => {
-        setExpensesInput(String(res.fixed_monthly_expenses ?? 0));
-        setExpensesNoteInput(res.fixed_expenses_note ?? '');
-        setExpensesDivisorInput(String(res.fixed_expenses_divisor ?? 1));
-      })
-      .catch((err) => setError(err.message));
-  }, []);
-
   // Seteaza starea "incasat" a unei sume direct in datele afisate, fara sa
   // atingem restul paginii (nu trecem prin "Se incarca...").
   function setEntryPaidLocally(entryId, paid) {
@@ -111,27 +93,6 @@ export default function Dashboard() {
     }
   }
 
-  async function handleExpensesSubmit(e) {
-    e.preventDefault();
-    setSavingExpenses(true);
-    try {
-      const settings = await api.updateSettings({
-        fixed_monthly_expenses: Number(expensesInput) || 0,
-        fixed_expenses_note: expensesNoteInput,
-        fixed_expenses_divisor: Number(expensesDivisorInput) || 1,
-      });
-      setExpensesInput(String(settings.fixed_monthly_expenses ?? 0));
-      setExpensesNoteInput(settings.fixed_expenses_note ?? '');
-      setExpensesDivisorInput(String(settings.fixed_expenses_divisor ?? 1));
-      loadSummary();
-      loadYearSummary();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSavingExpenses(false);
-    }
-  }
-
   return (
     <div className="page">
       <div className="page-header">
@@ -151,43 +112,6 @@ export default function Dashboard() {
 
       {data && !loading && (
         <>
-          <div className="card">
-            <h2>Cheltuieli fixe lunare</h2>
-            <form onSubmit={handleExpensesSubmit}>
-              <input
-                placeholder="Descriere (ex: cheltuieli fixe + salarii ...)"
-                value={expensesNoteInput}
-                onChange={(e) => setExpensesNoteInput(e.target.value)}
-                style={{ width: '100%', marginBottom: '0.6rem' }}
-              />
-              <div className="inline-form">
-                <input
-                  type="number"
-                  placeholder="Suma (EUR)"
-                  value={expensesInput}
-                  onChange={(e) => setExpensesInput(e.target.value)}
-                  style={{ width: '10rem' }}
-                  required
-                />
-                <span className="muted">impartita la</span>
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  placeholder="Nr. programatori"
-                  value={expensesDivisorInput}
-                  onChange={(e) => setExpensesDivisorInput(e.target.value)}
-                  style={{ width: '7rem' }}
-                  required
-                />
-                <button type="submit" className="btn-primary" disabled={savingExpenses}>
-                  {savingExpenses ? 'Se salveaza...' : 'Salveaza'}
-                </button>
-                <span className="muted">= {formatMoney(data.overhead_share)} / programator</span>
-              </div>
-            </form>
-          </div>
-
           {yearData && (
             <div className="card year-card">
               <h2>
