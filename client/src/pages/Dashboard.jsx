@@ -163,9 +163,9 @@ export default function Dashboard() {
             />
             <StatCard
               label="Profit total realizat"
-              value={formatMoney(data.totals.realized_profit)}
-              tone={data.totals.realized_profit >= 0 ? 'positive' : 'negative'}
-              note={`${formatMoney(data.totals.collected)} incasat din ${formatMoney(data.totals.income)}, minus costul total.`}
+              value={formatMoney(data.totals.income - data.totals.collected)}
+              tone={data.totals.income - data.totals.collected > 0 ? 'negative' : 'positive'}
+              note={`Venit total ${formatMoney(data.totals.income)} − incasat (bifat) ${formatMoney(data.totals.collected)}`}
             />
           </div>
 
