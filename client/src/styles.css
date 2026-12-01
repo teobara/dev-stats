@@ -250,6 +250,12 @@ tr:last-child td {
   white-space: normal;
 }
 
+.list-search {
+  width: 100%;
+  max-width: 24rem;
+  margin-bottom: 0.75rem;
+}
+
 .paid-entry {
   display: flex;
   align-items: center;

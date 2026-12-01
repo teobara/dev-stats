@@ -1,9 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { formatMoney } from '../format.js';
 
 const emptyForm = { name: '', client: '', description: '', is_recurring: false };
+
+// Litere mici, fara diacritice (ă/â/î/ș/ț) - ca "mentenanta" sa gaseasca "Mentenanță".
+function normalizeText(s) {
+  return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
 
 // Suma totala, plus - daca a contribuit mai mult de un programator - cine cat
 // a adus, intre paranteze. Cu un singur programator (sau zero), doar suma.
@@ -25,6 +30,7 @@ export default function Projects() {
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
 
   function load() {
     setLoading(true);
@@ -36,6 +42,18 @@ export default function Projects() {
   }
 
   useEffect(load, []);
+
+  // Filtrare pe masura ce scrii: fara diferenta intre litere mari/mici si fara
+  // diacritice; cauta in numele proiectului, client, descriere si programatori.
+  const filteredProjects = useMemo(() => {
+    const q = normalizeText(search.trim());
+    if (!q) return projects;
+    return projects.filter((p) =>
+      normalizeText(
+        [p.name, p.client, p.description, ...p.developers.map((d) => d.name)].filter(Boolean).join(' ')
+      ).includes(q)
+    );
+  }, [projects, search]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -104,6 +122,19 @@ export default function Projects() {
         {loading && <p>Se incarca...</p>}
         {!loading && projects.length === 0 && <p className="muted">Nu ai adaugat inca niciun proiect.</p>}
         {!loading && projects.length > 0 && (
+          <input
+            type="search"
+            className="list-search"
+            placeholder="Cauta proiect (nume, client, programator)..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Cauta proiect"
+          />
+        )}
+        {!loading && projects.length > 0 && filteredProjects.length === 0 && (
+          <p className="muted">Niciun proiect nu se potriveste cu „{search.trim()}”.</p>
+        )}
+        {!loading && filteredProjects.length > 0 && (
           <div className="table-wrap">
             <table>
               <thead>
@@ -114,7 +145,7 @@ export default function Projects() {
                 </tr>
               </thead>
               <tbody>
-                {projects.map((p) => (
+                {filteredProjects.map((p) => (
                   <tr key={p.id}>
                     <td>
                       <Link to={`/projects/${p.id}`}>{p.name}</Link>
