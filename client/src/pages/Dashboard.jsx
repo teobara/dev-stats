@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
-import { formatMoney, formatSignedMoney, monthLabel } from '../format.js';
+import { formatMoney, formatSignedMoney } from '../format.js';
 import MonthPicker from '../components/MonthPicker.jsx';
 import StatCard from '../components/StatCard.jsx';
 
@@ -13,17 +13,6 @@ export default function Dashboard() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-
-  // Totaluri pe anul curent (toate lunile cu date) - independent de luna aleasa mai jos.
-  const [yearData, setYearData] = useState(null);
-  const currentYear = now.getFullYear();
-
-  function loadYearSummary() {
-    api
-      .getYearSummary(currentYear)
-      .then(setYearData)
-      .catch((err) => setError(err.message));
-  }
 
   // Luna afisata acum - ca un raspuns intarziat pentru alta luna sa nu fie aplicat.
   const periodRef = useRef({ year, month });
@@ -52,8 +41,6 @@ export default function Dashboard() {
   }
 
   useEffect(loadSummary, [year, month]);
-  // Reincarcam si totalul anual cand se schimba luna (ex: ai adaugat date intre timp).
-  useEffect(loadYearSummary, [year, month]);
 
   // Seteaza starea "incasat" a unei sume direct in datele afisate, fara sa
   // atingem restul paginii (nu trecem prin "Se incarca...").
@@ -77,15 +64,11 @@ export default function Dashboard() {
     setEntryPaidLocally(entry.id, nextPaid);
     try {
       await api.setRevenuePaid(entry.project_id, entry.id, nextPaid);
-      const [fresh, freshYear] = await Promise.all([
-        api.getMonthlySummary(year, month),
-        api.getYearSummary(currentYear),
-      ]);
+      const fresh = await api.getMonthlySummary(year, month);
       // Ignoram raspunsul daca intre timp ai schimbat luna afisata.
       if (periodRef.current.year === year && periodRef.current.month === month) {
         setData(fresh);
       }
-      setYearData(freshYear);
       setError('');
     } catch (err) {
       setEntryPaidLocally(entry.id, entry.paid);
@@ -112,33 +95,6 @@ export default function Dashboard() {
 
       {data && !loading && (
         <>
-          {yearData && (
-            <div className="card year-card">
-              <h2>
-                Total {yearData.year}{' '}
-                <span className="muted year-card-sub">
-                  (
-                  {yearData.through_month >= 1
-                    ? `pana la ${monthLabel(yearData.through_month)}, ${yearData.months_count} ${yearData.months_count === 1 ? 'luna' : 'luni'} cu date`
-                    : 'nicio luna incheiata inca'}
-                  )
-                </span>
-              </h2>
-              <div className="year-card-values">
-                <StatCard
-                  label="Profit total proiectat"
-                  value={formatMoney(yearData.profit)}
-                  tone={yearData.profit >= 0 ? 'positive' : 'negative'}
-                />
-                <StatCard
-                  label="Profit total realizat"
-                  value={formatMoney(yearData.realized_profit)}
-                  tone={yearData.realized_profit >= 0 ? 'positive' : 'negative'}
-                />
-              </div>
-            </div>
-          )}
-
           <div className="stat-row">
             <StatCard
               label="Venit total"

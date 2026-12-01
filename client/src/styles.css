@@ -175,17 +175,6 @@ body {
   margin-bottom: 1.25rem;
 }
 
-.year-card-sub {
-  font-size: 0.8rem;
-  font-weight: 400;
-}
-
-.year-card-values {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1rem;
-}
-
 .stat-card {
   background: var(--surface);
   border: 1px solid var(--border);
