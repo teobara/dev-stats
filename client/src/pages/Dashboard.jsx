@@ -7,7 +7,7 @@ import StatCard from '../components/StatCard.jsx';
 
 const now = new Date();
 
-export default function Dashboard() {
+export default function Dashboard({ isAdmin = false }) {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [data, setData] = useState(null);
@@ -95,6 +95,8 @@ export default function Dashboard() {
 
       {data && !loading && (
         <>
+          {/* Cele 5 cartoane: doar admin (serverul nici nu trimite cifrele altora). */}
+          {isAdmin && data.totals && (
           <div className="stat-row">
             <StatCard
               label="Venit total"
@@ -124,6 +126,7 @@ export default function Dashboard() {
               note={`Venit total ${formatMoney(data.totals.income)} − incasat (bifat) ${formatMoney(data.totals.collected)}`}
             />
           </div>
+          )}
 
           <div className="card">
             <h2>Detaliu pe programatori</h2>
@@ -147,7 +150,11 @@ export default function Dashboard() {
                     {data.rows.map((row) => (
                       <tr key={row.developer_id}>
                         <td>
-                          <Link to={`/developers/${row.developer_id}`}>{row.name}</Link>
+                          {isAdmin ? (
+                            <Link to={`/developers/${row.developer_id}`}>{row.name}</Link>
+                          ) : (
+                            <span>{row.name}</span>
+                          )}
                           {row.entries.length > 0 && (
                             <div className="dev-project-list">
                               {row.entries.map((e) => (

@@ -309,4 +309,13 @@ if (pdrDef && /UNIQUE\s*\(/i.test(pdrDef.sql)) {
   }
 }
 
+// Migrare unica: rol per utilizator. 'admin' = acces complet (implicit, deci
+// utilizatorii existenti nu isi pierd nimic); 'restricted' = nu vede cartoanele
+// de totaluri din Dashboard, pagina Programatori, setarile si backup-ul.
+const userColumns = db.prepare('PRAGMA table_info(users)').all();
+if (!userColumns.some((c) => c.name === 'role')) {
+  db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'admin'");
+  console.log("Migrare: adaugata coloana users.role (implicit 'admin').");
+}
+
 module.exports = db;

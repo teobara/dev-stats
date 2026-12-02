@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import NavBar from './components/NavBar.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -34,14 +34,20 @@ export default function App() {
     return <Login onLogin={setUser} />;
   }
 
+  const isAdmin = user.role === 'admin';
+
   return (
     <div className="app-shell">
       <NavBar user={user} onLogout={handleLogout} />
       <main className="app-main">
         <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/developers" element={<Developers />} />
-          <Route path="/developers/:id" element={<DeveloperDetail />} />
+          <Route path="/" element={<Dashboard isAdmin={isAdmin} />} />
+          {/* Pagina Programatori e doar pentru admin; restrictionatii sunt trimisi la Dashboard. */}
+          <Route path="/developers" element={isAdmin ? <Developers /> : <Navigate to="/" replace />} />
+          <Route
+            path="/developers/:id"
+            element={isAdmin ? <DeveloperDetail /> : <Navigate to="/" replace />}
+          />
           <Route path="/projects" element={<Projects />} />
           <Route path="/projects/:id" element={<ProjectDetail />} />
         </Routes>

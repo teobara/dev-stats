@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const { isAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -12,8 +13,19 @@ function getDeveloperOr404(req, res) {
   return developer;
 }
 
+// Utilizatorii 'restricted' nu au acces la pagina Programatori: pot doar lista
+// numele (de ex. pentru alocarea pe proiecte), fara costuri/tinte/email. Orice
+// alta ruta de aici (detaliu, creare, modificare, stergere) le e interzisa.
+router.use((req, res, next) => {
+  if (isAdmin(req) || (req.method === 'GET' && req.path === '/')) return next();
+  res.status(403).json({ error: 'Nu ai acces la aceasta sectiune.' });
+});
+
 router.get('/', (req, res) => {
   const developers = db.prepare('SELECT * FROM developers ORDER BY active DESC, name ASC').all();
+  if (!isAdmin(req)) {
+    return res.json(developers.map(({ id, name, role, active }) => ({ id, name, role, active })));
+  }
   res.json(developers);
 });
 

@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const { isAdmin, requireAdmin } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -160,6 +161,12 @@ router.get('/', (req, res) => {
   // Profit realizat: doar sumele bifate ca incasate, minus acelasi cost total.
   totals.realized_profit = totals.collected - totals.cost;
 
+  // Utilizatorii 'restricted' nu primesc cifrele din cele 5 cartoane (totaluri,
+  // cheltuieli fixe, venit recurent) - nici macar prin API, nu doar ascunse in UI.
+  if (!isAdmin(req)) {
+    return res.json({ year, month, rows, restricted: true });
+  }
+
   res.json({
     year,
     month,
@@ -178,7 +185,7 @@ router.get('/', (req, res) => {
 // (pana la luna precedenta) care au cel putin o suma introdusa. Aceeasi formula ca pe luna (venit - cost total,
 // cost = cheltuieli fixe o data + toate salariile), aplicata fiecarei luni cu date;
 // lunile fara date nu intra (nici costul lor). Nu modifica formulele lunare.
-router.get('/year', (req, res) => {
+router.get('/year', requireAdmin, (req, res) => {
   const today = new Date();
   const year = Number(req.query.year) || today.getFullYear();
   // Doar lunile incheiate: in anul curent, pana la luna precedenta inclusiv
@@ -220,7 +227,7 @@ router.get('/year', (req, res) => {
   });
 });
 
-router.get('/developer/:id', (req, res) => {
+router.get('/developer/:id', requireAdmin, (req, res) => {
   const developer = db.prepare('SELECT * FROM developers WHERE id = ?').get(req.params.id);
   if (!developer) {
     return res.status(404).json({ error: 'Programatorul nu a fost gasit.' });

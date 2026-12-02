@@ -3,7 +3,7 @@ const path = require('path');
 const express = require('express');
 const cors = require('cors');
 
-const { attachUser, requireAuth } = require('./middleware/auth');
+const { attachUser, requireAuth, requireAdmin } = require('./middleware/auth');
 const { runBootstrap } = require('./bootstrap');
 const authRouter = require('./routes/auth');
 const developersRouter = require('./routes/developers');
@@ -33,8 +33,9 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/developers', requireAuth, developersRouter);
 app.use('/api/projects', requireAuth, projectsRouter);
 app.use('/api/summary', requireAuth, summaryRouter);
-app.use('/api/backup', requireAuth, backupRouter);
-app.use('/api/settings', requireAuth, settingsRouter);
+// Backup-ul (include costurile programatorilor) si setarile (cheltuieli fixe) sunt doar pentru admin.
+app.use('/api/backup', requireAuth, requireAdmin, backupRouter);
+app.use('/api/settings', requireAuth, requireAdmin, settingsRouter);
 
 // In productie servim buildul React direct din acest server (un singur serviciu pe Railway)
 app.use(express.static(CLIENT_DIST));

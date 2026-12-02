@@ -70,7 +70,7 @@ router.post('/login', (req, res) => {
 
   const { token, expiresAt } = createSession(user.id);
   res.cookie(SESSION_COOKIE, token, cookieOptions(expiresAt));
-  res.json({ username: user.username });
+  res.json({ username: user.username, role: user.role });
 });
 
 // POST /api/auth/logout
@@ -89,7 +89,7 @@ router.get('/me', (req, res) => {
   if (!req.user) {
     return res.status(401).json({ error: 'Neautentificat.' });
   }
-  res.json({ username: req.user.username });
+  res.json({ username: req.user.username, role: req.user.role });
 });
 
 module.exports = router;

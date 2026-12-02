@@ -11,9 +11,15 @@ const { hashPassword, generatePassword } = require('./lib/passwords');
 
 const username = process.argv[2];
 let password = process.argv[3];
+// Rol optional (al 3-lea argument): 'admin' (implicit) sau 'restricted'.
+const roleArg = process.argv[4];
 
 if (!username) {
-  console.error('Utilizare: node src/set-password.js <username> [parola]');
+  console.error('Utilizare: node src/set-password.js <username> [parola] [admin|restricted]');
+  process.exit(1);
+}
+if (roleArg && !['admin', 'restricted'].includes(roleArg)) {
+  console.error("Rol invalid. Foloseste 'admin' sau 'restricted'.");
   process.exit(1);
 }
 
@@ -34,14 +40,16 @@ if (existing) {
     salt,
     existing.id
   );
+  // Rolul se schimba doar daca a fost dat explicit - altfel ramane cel existent.
+  if (roleArg) db.prepare('UPDATE users SET role = ? WHERE id = ?').run(roleArg, existing.id);
   // Parola s-a schimbat - invalidam sesiunile vechi, ca sa fie nevoie de login din nou.
   db.prepare('DELETE FROM sessions WHERE user_id = ?').run(existing.id);
   console.log(`Parola actualizata pentru utilizatorul "${username}".`);
 } else {
   db.prepare(
-    'INSERT INTO users (username, password_hash, password_salt) VALUES (?, ?, ?)'
-  ).run(username, hash, salt);
-  console.log(`Utilizator nou creat: "${username}".`);
+    'INSERT INTO users (username, password_hash, password_salt, role) VALUES (?, ?, ?, ?)'
+  ).run(username, hash, salt, roleArg || 'admin');
+  console.log(`Utilizator nou creat: "${username}" (rol: ${roleArg || 'admin'}).`);
 }
 
 if (generated) {

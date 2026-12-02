@@ -10,7 +10,7 @@ function lookupUser(req) {
 
   const session = db
     .prepare(
-      `SELECT sessions.token, sessions.user_id, sessions.expires_at, users.username
+      `SELECT sessions.token, sessions.user_id, sessions.expires_at, users.username, users.role
        FROM sessions
        JOIN users ON users.id = sessions.user_id
        WHERE sessions.token = ?`
@@ -24,7 +24,7 @@ function lookupUser(req) {
     return null;
   }
 
-  return { id: session.user_id, username: session.username };
+  return { id: session.user_id, username: session.username, role: session.role };
 }
 
 // Middleware global: daca exista o sesiune valida, ataseaza req.user.
@@ -42,4 +42,17 @@ function requireAuth(req, res, next) {
   next();
 }
 
-module.exports = { attachUser, requireAuth };
+function isAdmin(req) {
+  return Boolean(req.user && req.user.role === 'admin');
+}
+
+// Middleware de ruta: doar utilizatorii cu rol 'admin'. Folosit pentru partile
+// aplicatiei ascunse utilizatorilor 'restricted' (setari, backup etc.).
+function requireAdmin(req, res, next) {
+  if (!isAdmin(req)) {
+    return res.status(403).json({ error: 'Nu ai acces la aceasta sectiune.' });
+  }
+  next();
+}
+
+module.exports = { attachUser, requireAuth, requireAdmin, isAdmin };
