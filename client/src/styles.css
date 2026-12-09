@@ -250,6 +250,28 @@ tr:last-child td {
   white-space: normal;
 }
 
+.year-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.year-line-label {
+  font-weight: 600;
+}
+
+.year-line-sub {
+  font-size: 0.8rem;
+  margin-top: 0.15rem;
+}
+
+.year-line-value {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
 .list-search {
   width: 100%;
   max-width: 24rem;

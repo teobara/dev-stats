@@ -215,6 +215,8 @@ router.get('/year', requireAdmin, (req, res) => {
       cost: monthlyCost,
       profit: r.income - monthlyCost,
       realized_profit: r.collected - monthlyCost,
+      // Neincasat: toate sumele alocate - ce e bifat ca incasat (fara cost).
+      unrealized: r.income - r.collected,
     }));
 
   res.json({
@@ -224,6 +226,7 @@ router.get('/year', requireAdmin, (req, res) => {
     months_count: months.length,
     profit: months.reduce((s, m) => s + m.profit, 0),
     realized_profit: months.reduce((s, m) => s + m.realized_profit, 0),
+    unrealized: months.reduce((s, m) => s + m.unrealized, 0),
   });
 });
 

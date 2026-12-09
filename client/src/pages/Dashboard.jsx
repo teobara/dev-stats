@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
-import { formatMoney, formatSignedMoney } from '../format.js';
+import { formatMoney, formatSignedMoney, monthLabel } from '../format.js';
 import MonthPicker from '../components/MonthPicker.jsx';
 import StatCard from '../components/StatCard.jsx';
 
@@ -13,6 +13,19 @@ export default function Dashboard({ isAdmin = false }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+
+  // Total neincasat pe lunile incheiate din anul curent (doar admin; serverul
+  // refuza oricum cererea pentru ceilalti).
+  const [yearData, setYearData] = useState(null);
+  const currentYear = now.getFullYear();
+
+  function loadYearSummary() {
+    if (!isAdmin) return;
+    api
+      .getYearSummary(currentYear)
+      .then(setYearData)
+      .catch((err) => setError(err.message));
+  }
 
   // Luna afisata acum - ca un raspuns intarziat pentru alta luna sa nu fie aplicat.
   const periodRef = useRef({ year, month });
@@ -41,6 +54,7 @@ export default function Dashboard({ isAdmin = false }) {
   }
 
   useEffect(loadSummary, [year, month]);
+  useEffect(loadYearSummary, [year, month, isAdmin]);
 
   // Seteaza starea "incasat" a unei sume direct in datele afisate, fara sa
   // atingem restul paginii (nu trecem prin "Se incarca...").
@@ -69,6 +83,7 @@ export default function Dashboard({ isAdmin = false }) {
       if (periodRef.current.year === year && periodRef.current.month === month) {
         setData(fresh);
       }
+      loadYearSummary();
       setError('');
     } catch (err) {
       setEntryPaidLocally(entry.id, entry.paid);
@@ -95,6 +110,23 @@ export default function Dashboard({ isAdmin = false }) {
 
       {data && !loading && (
         <>
+          {/* Linia cu totalul neincasat pana la luna trecuta: doar admin. */}
+          {isAdmin && yearData && (
+            <div className="card year-line">
+              <div>
+                <div className="year-line-label">Total profit total nerealizat - pana la luna curenta</div>
+                <div className="muted year-line-sub">
+                  {yearData.through_month >= 1
+                    ? `${monthLabel(1)} - ${monthLabel(yearData.through_month)} ${yearData.year} (venit total - incasat bifat, pe lunile incheiate)`
+                    : 'nicio luna incheiata inca in acest an'}
+                </div>
+              </div>
+              <div className={`year-line-value ${yearData.unrealized > 0 ? 'text-negative' : 'text-positive'}`}>
+                {formatMoney(yearData.unrealized)}
+              </div>
+            </div>
+          )}
+
           {/* Cele 5 cartoane: doar admin (serverul nici nu trimite cifrele altora). */}
           {isAdmin && data.totals && (
           <div className="stat-row">
