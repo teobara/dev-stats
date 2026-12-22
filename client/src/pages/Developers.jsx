@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
-import { formatMoney } from '../format.js';
+import { formatMoney, monthLabel } from '../format.js';
 
 const emptyForm = { name: '', role: '', email: '', monthly_cost: '' };
 
@@ -10,11 +10,12 @@ export default function Developers() {
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [expensesInput, setExpensesInput] = useState('');
-  const [expensesNoteInput, setExpensesNoteInput] = useState('');
-  const [expensesDivisorInput, setExpensesDivisorInput] = useState('');
-  const [savedOverheadShare, setSavedOverheadShare] = useState(0);
-  const [savingExpenses, setSavingExpenses] = useState(false);
+  const now = new Date();
+  const [costs, setCosts] = useState([]);
+  const [costAmount, setCostAmount] = useState('');
+  const [costYear, setCostYear] = useState(now.getFullYear());
+  const [costMonth, setCostMonth] = useState(now.getMonth() + 1);
+  const [savingCost, setSavingCost] = useState(false);
 
   function load() {
     setLoading(true);
@@ -27,42 +28,32 @@ export default function Developers() {
 
   useEffect(load, []);
 
-  // Cheltuielile fixe lunare (suma / nota / impartitor) - setari globale, nu tin
-  // de luna. Mutate aici din Dashboard; Dashboard le citeste la fiecare incarcare.
+  // Cost total manual, cu luna de la care intra in vigoare.
   useEffect(() => {
-    api
-      .getSettings()
-      .then((res) => {
-        setExpensesInput(String(res.fixed_monthly_expenses ?? 0));
-        setExpensesNoteInput(res.fixed_expenses_note ?? '');
-        setExpensesDivisorInput(String(res.fixed_expenses_divisor ?? 1));
-        setSavedOverheadShare(
-          (res.fixed_monthly_expenses || 0) / Math.max(1, res.fixed_expenses_divisor || 1)
-        );
-      })
-      .catch((err) => setError(err.message));
+    api.getTotalCosts().then(setCosts).catch((err) => setError(err.message));
   }, []);
 
-  async function handleExpensesSubmit(e) {
+  async function handleCostSubmit(e) {
     e.preventDefault();
-    setSavingExpenses(true);
+    setSavingCost(true);
     try {
-      const settings = await api.updateSettings({
-        fixed_monthly_expenses: Number(expensesInput) || 0,
-        fixed_expenses_note: expensesNoteInput,
-        fixed_expenses_divisor: Number(expensesDivisorInput) || 1,
-      });
-      setExpensesInput(String(settings.fixed_monthly_expenses ?? 0));
-      setExpensesNoteInput(settings.fixed_expenses_note ?? '');
-      setExpensesDivisorInput(String(settings.fixed_expenses_divisor ?? 1));
-      setSavedOverheadShare(
-        (settings.fixed_monthly_expenses || 0) / Math.max(1, settings.fixed_expenses_divisor || 1)
+      setCosts(
+        await api.setTotalCost({ year: costYear, month: costMonth, amount: Number(costAmount) || 0 })
       );
+      setCostAmount('');
       setError('');
     } catch (err) {
       setError(err.message);
     } finally {
-      setSavingExpenses(false);
+      setSavingCost(false);
+    }
+  }
+
+  async function removeCost(c) {
+    try {
+      setCosts(await api.deleteTotalCost(c.id));
+    } catch (err) {
+      setError(err.message);
     }
   }
 
@@ -104,40 +95,70 @@ export default function Developers() {
       {error && <p className="error-text">{error}</p>}
 
       <div className="card">
-        <h2>Cheltuieli fixe lunare</h2>
-        <form onSubmit={handleExpensesSubmit}>
+        <h2>Cost total lunar</h2>
+        <p className="muted">
+          Costul total se aplica de la luna aleasa si ramane valabil in lunile urmatoare, pana la
+          urmatoarea valoare introdusa. Lunile fara nicio valoare folosesc calculul vechi.
+        </p>
+        <form className="inline-form" onSubmit={handleCostSubmit}>
           <input
-            placeholder="Descriere (ex: cheltuieli fixe + salarii ...)"
-            value={expensesNoteInput}
-            onChange={(e) => setExpensesNoteInput(e.target.value)}
-            style={{ width: '100%', marginBottom: '0.6rem' }}
+            type="number"
+            min="0"
+            placeholder="Cost total (EUR)"
+            value={costAmount}
+            onChange={(e) => setCostAmount(e.target.value)}
+            style={{ width: '10rem' }}
+            required
           />
-          <div className="inline-form">
-            <input
-              type="number"
-              placeholder="Suma (EUR)"
-              value={expensesInput}
-              onChange={(e) => setExpensesInput(e.target.value)}
-              style={{ width: '10rem' }}
-              required
-            />
-            <span className="muted">impartita la</span>
-            <input
-              type="number"
-              min="1"
-              step="1"
-              placeholder="Nr. programatori"
-              value={expensesDivisorInput}
-              onChange={(e) => setExpensesDivisorInput(e.target.value)}
-              style={{ width: '7rem' }}
-              required
-            />
-            <button type="submit" className="btn-primary" disabled={savingExpenses}>
-              {savingExpenses ? 'Se salveaza...' : 'Salveaza'}
-            </button>
-            <span className="muted">= {formatMoney(savedOverheadShare)} / programator</span>
-          </div>
+          <span className="muted">de la</span>
+          <select value={costMonth} onChange={(e) => setCostMonth(Number(e.target.value))}>
+            {Array.from({ length: 12 }, (_, i) => (
+              <option key={i + 1} value={i + 1}>
+                {monthLabel(i + 1)}
+              </option>
+            ))}
+          </select>
+          <input
+            type="number"
+            min="2000"
+            max="2100"
+            value={costYear}
+            onChange={(e) => setCostYear(Number(e.target.value))}
+            style={{ width: '6rem' }}
+            required
+          />
+          <button type="submit" className="btn-primary" disabled={savingCost}>
+            {savingCost ? 'Se salveaza...' : 'Salveaza'}
+          </button>
         </form>
+        {costs.length > 0 && (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>In vigoare din</th>
+                  <th>Cost total</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {costs.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      {monthLabel(c.month)} {c.year}
+                    </td>
+                    <td>{formatMoney(c.amount)}</td>
+                    <td className="actions-cell">
+                      <button type="button" className="btn-danger-ghost" onClick={() => removeCost(c)}>
+                        Sterge
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="card">

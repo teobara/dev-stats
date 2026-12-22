@@ -29,4 +29,37 @@ router.put('/', (req, res) => {
   res.json(settings);
 });
 
+// Cost total lunar manual, cu luna de la care intra in vigoare.
+router.get('/total-cost', (req, res) => {
+  res.json(
+    db.prepare('SELECT id, year, month, amount FROM total_cost_periods ORDER BY year DESC, month DESC').all()
+  );
+});
+
+router.put('/total-cost', (req, res) => {
+  const year = Number(req.body.year);
+  const month = Number(req.body.month);
+  const amount = Number(req.body.amount);
+  if (!Number.isInteger(year) || year < 2000 || year > 2100 || !Number.isInteger(month) || month < 1 || month > 12) {
+    return res.status(400).json({ error: 'Luna sau anul invalid.' });
+  }
+  if (!Number.isFinite(amount) || amount < 0) {
+    return res.status(400).json({ error: 'Suma invalida.' });
+  }
+  db.prepare(
+    `INSERT INTO total_cost_periods (year, month, amount) VALUES (?, ?, ?)
+     ON CONFLICT(year, month) DO UPDATE SET amount = excluded.amount`
+  ).run(year, month, amount);
+  res.json(
+    db.prepare('SELECT id, year, month, amount FROM total_cost_periods ORDER BY year DESC, month DESC').all()
+  );
+});
+
+router.delete('/total-cost/:id', (req, res) => {
+  db.prepare('DELETE FROM total_cost_periods WHERE id = ?').run(req.params.id);
+  res.json(
+    db.prepare('SELECT id, year, month, amount FROM total_cost_periods ORDER BY year DESC, month DESC').all()
+  );
+});
+
 module.exports = router;

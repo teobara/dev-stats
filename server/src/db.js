@@ -222,6 +222,18 @@ if (!hasRevenueTarget) {
   console.log('Migrare: adaugata coloana developers.monthly_revenue_target (implicit 8000 EUR).');
 }
 
+// Cost total lunar introdus manual, cu luna de la care intra in vigoare.
+// Pentru o luna conteaza cea mai recenta intrare cu (an, luna) <= luna respectiva.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS total_cost_periods (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    year INTEGER NOT NULL,
+    month INTEGER NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    UNIQUE (year, month)
+  )
+`);
+
 // Ne asiguram ca exista randul unic de setari (id=1), cu valori implicite.
 db.prepare('INSERT OR IGNORE INTO settings (id, fixed_monthly_expenses) VALUES (1, 0)').run();
 
