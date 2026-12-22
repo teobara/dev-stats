@@ -68,5 +68,8 @@ export const api = {
   getDeveloperTrend: (id, months = 12) => request(`/summary/developer/${id}?months=${months}`),
 
   getSettings: () => request('/settings'),
+  getTotalCosts: () => request('/settings/total-cost'),
+  setTotalCost: (data) => request('/settings/total-cost', { method: 'PUT', body: JSON.stringify(data) }),
+  deleteTotalCost: (id) => request(`/settings/total-cost/${id}`, { method: 'DELETE' }),
   updateSettings: (data) => request('/settings', { method: 'PUT', body: JSON.stringify(data) }),
 };

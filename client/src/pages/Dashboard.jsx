@@ -144,7 +144,11 @@ export default function Dashboard({ isAdmin = false }) {
             <StatCard
               label="Cost total"
               value={formatMoney(data.totals.cost)}
-              note={`${formatMoney(data.totals.salary_cost)} salarii + ${formatMoney(data.fixed_monthly_expenses)} cheltuieli fixe (o singura data, nu per programator).`}
+              note={
+                data.manual_total_cost !== null && data.manual_total_cost !== undefined
+                  ? 'Cost total introdus manual (vezi pagina Programatori).'
+                  : `${formatMoney(data.totals.salary_cost)} salarii + ${formatMoney(data.fixed_monthly_expenses)} cheltuieli fixe (o singura data, nu per programator).`
+              }
             />
             <StatCard
               label="Profit total proiectat"

@@ -17,6 +17,19 @@ function monthlyIncomeByDeveloper(year, month) {
     .all(year, month);
 }
 
+// Costul total manual valabil intr-o luna: cea mai recenta intrare cu
+// (an, luna) <= luna ceruta. Daca nu exista niciuna, null (se foloseste formula veche).
+function manualTotalCost(year, month) {
+  const row = db
+    .prepare(
+      `SELECT amount FROM total_cost_periods
+       WHERE year < ? OR (year = ? AND month <= ?)
+       ORDER BY year DESC, month DESC LIMIT 1`
+    )
+    .get(year, year, month);
+  return row ? row.amount : null;
+}
+
 router.get('/', (req, res) => {
   const now = new Date();
   const year = Number(req.query.year) || now.getFullYear();
@@ -156,7 +169,8 @@ router.get('/', (req, res) => {
   // inmultite pe fiecare programator) + toate salariile. Diferit, intentionat,
   // de suma cost-urilor individuale (care folosesc cota per-persoana - vezi
   // coloana "Cheltuieli fixe" din tabel si nota de mai sus).
-  totals.cost = fixedExpenses + totals.salary_cost;
+  const manualCost = manualTotalCost(year, month);
+  totals.cost = manualCost !== null ? manualCost : fixedExpenses + totals.salary_cost;
   totals.profit = totals.income - totals.cost;
   // Profit realizat: doar sumele bifate ca incasate, minus acelasi cost total.
   totals.realized_profit = totals.collected - totals.cost;
@@ -173,6 +187,7 @@ router.get('/', (req, res) => {
     rows,
     totals,
     fixed_monthly_expenses: fixedExpenses,
+    manual_total_cost: manualCost,
     fixed_expenses_note: settings.fixed_expenses_note || '',
     fixed_expenses_divisor: expensesDivisor,
     active_developer_count: activeDeveloperCount,
@@ -195,7 +210,7 @@ router.get('/year', requireAdmin, (req, res) => {
 
   const settings = db.prepare('SELECT * FROM settings WHERE id = 1').get();
   const salaries = db.prepare('SELECT COALESCE(SUM(monthly_cost), 0) AS total FROM developers').get().total;
-  const monthlyCost = (settings.fixed_monthly_expenses || 0) + salaries;
+  const defaultMonthlyCost = (settings.fixed_monthly_expenses || 0) + salaries;
 
   const months = db
     .prepare(
@@ -208,7 +223,10 @@ router.get('/year', requireAdmin, (req, res) => {
        ORDER BY month ASC`
     )
     .all(year, throughMonth)
-    .map((r) => ({
+    .map((r) => {
+      const manual = manualTotalCost(year, r.month);
+      const monthlyCost = manual !== null ? manual : defaultMonthlyCost;
+      return {
       month: r.month,
       income: r.income,
       collected: r.collected,
@@ -217,7 +235,8 @@ router.get('/year', requireAdmin, (req, res) => {
       realized_profit: r.collected - monthlyCost,
       // Neincasat: toate sumele alocate - ce e bifat ca incasat (fara cost).
       unrealized: r.income - r.collected,
-    }));
+      };
+    });
 
   res.json({
     year,
